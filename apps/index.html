@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>应用</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#101014);--fg:var(--tg-theme-text-color,#fff);--hint:var(--tg-theme-hint-color,#8e8e93);--card:var(--tg-theme-secondary-bg-color,#1b1b21);--btn:var(--tg-theme-button-color,#4f8cff)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,system-ui,"PingFang SC",Roboto,sans-serif;padding:22px 18px calc(22px + var(--tg-safe-area-inset-bottom,0px))}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.4px}
+p.sub{margin:0 0 20px;color:var(--hint);font-size:13px}
+a.card{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px;transition:transform .12s}
+a.card:active{transform:scale(.98)}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:var(--btn);color:#fff;flex:0 0 auto}
+t{display:block;font-weight:700;font-size:16px}
+d{display:block;color:var(--hint);font-size:12.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<h1>白虎的应用</h1>
+<p class="sub">两个都在一个 HTML 文件里，离线可用</p>
+<a class="card" href="../"><div class="ico">🎮</div><div><t>摸鱼砖块</t><d>点屏幕落砖 · 6.1KB</d></div></a>
+<a class="card" href="../tools/"><div class="ico" style="background:#8b5cf6">🧰</div><div><t>小工具</t><d>单位 · 密码 · 编码 · 时间戳 · 进制</d></div></a>
+<script>const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('bg_color');</script>
+</body></html>
