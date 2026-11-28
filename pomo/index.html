@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>番茄钟</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#0f1013);--fg:var(--tg-theme-text-color,#fff);--hint:var(--tg-theme-hint-color,#8e8e93);
+--btn:var(--tg-theme-button-color,#ff5b5b);--btnt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#1a1b20)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,system-ui,"PingFang SC",Roboto,sans-serif;overflow:hidden;user-select:none}
+#app{display:flex;flex-direction:column;height:100%;padding:10px 20px calc(16px + var(--tg-safe-area-inset-bottom,0px))}
+#modes{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:14px}
+#modes button{flex:1;font:inherit;font-size:13px;font-weight:600;border:0;border-radius:11px;padding:9px 4px;background:transparent;color:var(--hint)}
+#modes button.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 6px #0006}
+#wrap{flex:1;display:grid;place-items:center;position:relative}
+svg{width:min(78vw,300px);height:min(78vw,300px);transform:rotate(-90deg)}
+.track{stroke:var(--card);stroke-width:10;fill:none}
+.bar{stroke:var(--btn);stroke-width:10;fill:none;stroke-linecap:round;transition:stroke-dashoffset .3s linear,stroke .3s}
+#center{position:absolute;text-align:center}
+#time{font-size:56px;font-weight:800;letter-spacing:-2px;font-variant-numeric:tabular-nums;line-height:1}
+#label{font-size:13px;color:var(--hint);margin-top:8px;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dots{display:flex;gap:6px;justify-content:center;margin-top:10px}
+#dots i{width:7px;height:7px;border-radius:50%;background:var(--card);transition:background .2s}
+#dots i.done{background:var(--btn)}
+#ctl{display:flex;gap:10px}
+#ctl button{font:inherit;font-weight:700;border:0;border-radius:16px;padding:17px;flex:1;font-size:16px}
+#start{background:var(--btn);color:var(--btnt)}
+#reset,#skip{flex:0 0 76px!important;background:var(--card);color:var(--fg);font-size:14px!important}
+#task{width:100%;font:inherit;background:var(--card);border:0;border-radius:14px;padding:13px 15px;color:var(--fg);margin-bottom:12px;outline:none}
+#task::placeholder{color:var(--hint)}
+#stat{display:flex;justify-content:space-between;font-size:12px;color:var(--hint);margin:10px 2px 0;font-variant-numeric:tabular-nums}
+.sheet{position:fixed;inset:0;background:#000a;display:none;place-items:end center;padding:16px;z-index:9}
+.sheet.on{display:grid}
+.sheet>div{background:var(--card);border-radius:20px;padding:18px;width:100%;max-width:420px}
+.sheet h3{margin:0 0 12px;font-size:16px}
+.set{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff14;font-size:14px}
+.set:last-of-type{border:0}
+.set input[type=number]{width:72px;text-align:center}
+.set input[type=number],.sheet input{font:inherit;color:var(--fg);background:var(--bg);border:0;border-radius:10px;padding:9px 11px}
+.sheet .row{display:flex;gap:8px;margin-top:14px}
+.sheet .row button{flex:1;font:inherit;font-weight:600;border:0;border-radius:12px;padding:13px;background:var(--card);color:var(--fg)}
+.sheet .row button.pri{background:var(--btn);color:var(--btnt)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="modes">
+    <button data-m="work" class="on">专注 25</button>
+    <button data-m="short">短休 5</button>
+    <button data-m="long">长休 15</button>
+  </div>
+  <input id="task" placeholder="这一轮做什么？（可留空）">
+  <div id="wrap">
+    <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="92"/><circle class="bar" id="bar" cx="100" cy="100" r="92"/></svg>
+    <div id="center">
+      <div id="time">25:00</div>
+      <div id="label">准备开始</div>
+      <div id="dots"></div>
+    </div>
+  </div>
+  <div id="ctl">
+    <button id="reset">重置</button>
+    <button id="start">开始</button>
+    <button id="skip">跳过</button>
+  </div>
+  <div id="stat"><span id="cnt">今天 0 个番茄</span><span id="gear">⚙︎ 设置</span></div>
+</div>
+
+<div class="sheet" id="sheet"><div>
+  <h3>设置</h3>
+  <div class="set"><span>专注（分钟）</span><input id="sWork" type="number" min="1" max="120" value="25"></div>
+  <div class="set"><span>短休（分钟）</span><input id="sShort" type="number" min="1" max="60" value="5"></div>
+  <div class="set"><span>长休（分钟）</span><input id="sLong" type="number" min="1" max="90" value="15"></div>
+  <div class="set"><span>长休前几个番茄</span><input id="sCycle" type="number" min="1" max="12" value="4"></div>
+  <div class="set"><span>自动开始下一轮</span><input id="sAuto" type="checkbox"></div>
+  <div class="row"><button id="cancel">取消</button><button id="save" class="pri">保存</button></div>
+</div></div>
+
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('bg_color'); tg?.disableVerticalSwipes?.();
+const $=id=>document.getElementById(id), H=(k,v)=>tg?.HapticFeedback?.[k]?.(v);
+const DEF={work:25,short:5,long:15,cycle:4,auto:false};
+let cfg=Object.assign({},DEF, JSON.parse(localStorage.getItem('pomo_cfg')||'{}'));
+let mode='work', total=cfg.work*60*1000, left=total, endAt=0, running=false, ticker=null, done=loadDone();
+
+function loadDone(){const k='pomo_'+new Date().toISOString().slice(0,10), v=+(localStorage.getItem(k)||0); window.__dk=k; return v;}
+function saveDone(){localStorage.setItem(window.__dk,done); $('cnt').textContent='今天 '+done+' 个番茄'}
+function mins(m){return ({work:cfg.work,short:cfg.short,long:cfg.long})[m]}
+function setMode(m,autostart){
+  mode=m; total=mins(m)*60000; left=total; endAt=0; stop();
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  document.querySelectorAll('#modes button').forEach(b=>b.textContent=({work:'专注 '+cfg.work,short:'短休 '+cfg.short,long:'长休 '+cfg.long})[b.dataset.m]);
+  $('label').textContent = m==='work' ? (running?'专注中':'准备开始') : '休息一下';
+  render();
+}
+function fmt(ms){ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function render(){
+  $('time').textContent=fmt(running?endAt-Date.now():left);
+  const C=2*Math.PI*92; $('bar').style.strokeDasharray=C;
+  const frac=(running?Math.max(0,(endAt-Date.now())/total):left/total);
+  $('bar').style.strokeDashoffset=C*(1-frac);
+  $('bar').style.stroke = mode==='work' ? 'var(--btn)' : '#22c55e';
+  $('start').textContent = running ? '暂停' : (left<total ? '继续' : '开始');
+  const n=cfg.cycle;
+  $('dots').innerHTML='';
+  for(let i=0;i<n;i++){const d=document.createElement('i'); if(i<done%n) d.className='done'; $('dots').appendChild(d)}
+}
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();
+  o.connect(g);g.connect(c.destination);o.type='sine';o.frequency.value=880;g.gain.value=.14;
+  o.start();setTimeout(()=>{o.frequency.value=1320;setTimeout(()=>{o.stop();c.close()},180)},180)}catch(e){}}
+function start(){ if(running) return; running=true; endAt=Date.now()+left; H('impactOccurred','light');
+  $('label').textContent = mode==='work' ? '专注中…' : '休息中…';
+  ticker=setInterval(loop,250); render(); }
+function stop(){ running=false; if(ticker){clearInterval(ticker);ticker=null} }
+function pause(){ if(!running) return; left=Math.max(0,endAt-Date.now()); stop(); H('impactOccurred','light'); render(); }
+function loop(){ const rem=endAt-Date.now(); if(rem<=0){ finish(); return } render(); }
+function finish(){
+  stop(); beep(); tg?.HapticFeedback?.notificationOccurred?.('success');
+  if(mode==='work'){ done++; saveDone(); setMode(done%cfg.cycle===0?'long':'short', cfg.auto); }
+  else setMode('work', cfg.auto);
+  $('label').textContent = mode==='work' ? '休息结束，继续专注' : '专注完成，去休息';
+  if(cfg.auto) start();
+  try{ tg?.showPopup? tg.showPopup({title:mode==='work'?'休息结束':'番茄完成',message:mode==='work'?'回到专注吧':'起来走两步',buttons:[{type:'ok'}]}) : null }catch(e){}
+}
+function reset(){ stop(); left=total; endAt=0; render(); }
+function skip(){ stop(); if(mode==='work'){ setMode('short'); } else setMode('work'); H('selectionChanged'); }
+
+$('start').onclick=()=>{ running?pause():start() };
+$('reset').onclick=reset; $('skip').onclick=skip;
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{ if(running && !confirm('中断当前计时？')) return; setMode(b.dataset.m); });
+$('task').oninput=()=>{ if(!running) $('label').textContent=$('task').value.trim()||'准备开始' };
+$('gear').onclick=()=>{ $('sWork').value=cfg.work;$('sShort').value=cfg.short;$('sLong').value=cfg.long;$('sCycle').value=cfg.cycle;$('sAuto').checked=cfg.auto; $('sheet').classList.add('on') };
+$('cancel').onclick=()=>$('sheet').classList.remove('on');
+$('save').onclick=()=>{ cfg.work=+$('sWork').value||25; cfg.short=+$('sShort').value||5; cfg.long=+$('sLong').value||15; cfg.cycle=+$('sCycle').value||4; cfg.auto=$('sAuto').checked;
+  localStorage.setItem('pomo_cfg',JSON.stringify(cfg)); $('sheet').classList.remove('on'); stop(); setMode('work'); H('notificationOccurred','success') };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && running) render() });
+
+saveDone(); setMode('work'); setInterval(()=>{ if(running) render() },1000);
+</script>
+</body></html>
