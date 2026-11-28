@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>摸鱼砖块</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#101014);--fg:var(--tg-theme-text-color,#fff);--hint:var(--tg-theme-hint-color,#8e8e93);
+--btn:var(--tg-theme-button-color,#4f8cff);--btnt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#1c1c22)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"PingFang SC",Roboto,sans-serif;
+overflow:hidden;user-select:none;touch-action:manipulation}
+#w{display:flex;flex-direction:column;height:100%;padding:14px 16px calc(14px + var(--tg-safe-area-inset-bottom,0px))}
+#h{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
+#s{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}
+#b{font-size:13px;color:var(--hint)}
+#stage{flex:1;position:relative;margin:10px 0}
+#c{width:100%;height:100%;display:block;border-radius:18px;background:var(--card)}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;
+text-align:center;padding:24px;font-size:15px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);border-radius:18px;transition:opacity .25s}
+#msg.off{opacity:0;pointer-events:none}
+#msg b{font-size:20px}
+#msg small{color:var(--hint);line-height:1.5}
+.row{display:flex;gap:10px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px 18px;background:var(--btn);color:var(--btnt);flex:1;cursor:pointer}
+button.ghost{background:transparent;color:var(--btn);box-shadow:inset 0 0 0 1.5px var(--btn)}
+#tip{text-align:center;font-size:12px;color:var(--hint);margin-top:10px;line-height:1.5}
+@keyframes up{0%{transform:translateY(6px);opacity:0}100%{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<div id="w">
+  <div id="h"><div id="s">0</div><div id="b">最高 0</div></div>
+  <div id="stage"><canvas id="c"></canvas>
+    <div id="msg"><b>摸鱼砖块</b><small>点屏幕任意位置落砖<br>叠得越准越高</small><div class="row" style="width:100%;max-width:220px"><button id="go">开始</button></div></div>
+  </div>
+  <div id="tip">4KB 单文件 · 跑在 Telegram 消息里</div>
+</div>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('bg_color');
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),S=document.getElementById('s'),B=document.getElementById('b'),
+msg=document.getElementById('msg'),go=document.getElementById('go');
+let dpr=Math.min(devicePixelRatio||1,2),W=0,H=0;
+function fit(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',()=>{fit();draw()});
+const cs=getComputedStyle(document.body);
+let bricks=[],cur=null,score=0,best=+(localStorage.getItem('mf_best')||0),dir=1,over=true,t0=0;
+B.textContent='最高 '+best;
+const PAL=['#4f8cff','#8b5cf6','#ec4899','#f59e0b','#10b981','#06b6d4'];
+function reset(){bricks=[{x:W*0.22,w:W*0.56,y:H-24,h:18,c:PAL[0]}];spawn(t0=performance.now());}
+function spawn(){const p=bricks[bricks.length-1];const w=Math.max(46,p.w*0.92);cur={x:0,w,y:bricks.length?p.y-26:H-80,h:18,c:PAL[bricks.length%PAL.length],v:Math.min(0.45,0.16+bricks.length*0.018)};}
+function draw(){ctx.clearRect(0,0,W,H);
+  const bg=(getComputedStyle(document.documentElement).getPropertyValue('--tg-theme-secondary-bg-color')||'#1c1c22').trim();ctx.fillStyle=bg||'#1c1c22';ctx.fillRect(0,0,W,H);
+  for(const b of bricks){ctx.fillStyle=b.c;rr(b.x,b.y,b.w,b.h,6)}
+  if(cur){ctx.fillStyle=cur.c;rr(cur.x,cur.y,cur.w,cur.h,6)}
+  if(!over&&cur&&bricks.length){ // 瞄准线只画在当前砖和砖堆之间的空隙，虚线、很淡
+    const p=bricks[bricks.length-1];
+    ctx.save();ctx.setLineDash([4,6]);ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(cur.x+cur.w/2,cur.y+cur.h);ctx.lineTo(cur.x+cur.w/2,p.y);ctx.stroke();ctx.restore();
+  }
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.fill()}
+function step(ts){
+  if(!over&&cur){if(!t0)t0=ts;cur.x=(Math.sin((ts-t0)/1000*cur.v*Math.PI)+1)/2*(W-cur.w);draw()}
+  requestAnimationFrame(step);
+}
+function drop(){
+  if(over){start();return}
+  const p=bricks[bricks.length-1],ov=Math.min(p.x+p.w,cur.x+cur.w)-Math.max(p.x,cur.x);
+  if(ov<=4){end();return}
+  const nx=Math.max(p.x,cur.x),nw=ov;
+  bricks.push({x:nx,w:nw,y:cur.y,h:cur.h,c:cur.c});
+  score++;S.textContent=score;tg?.HapticFeedback?.impactOccurred('light');
+  if(score>best){best=score;localStorage.setItem('mf_best',best);B.textContent='最高 '+best}
+  spawn();draw();tg?.HapticFeedback?.selectionChanged?.();
+}
+function start(){over=false;score=0;S.textContent='0';msg.classList.add('off');fit();reset();draw();t0=0}
+function end(){over=true;tg?.HapticFeedback?.notificationOccurred('error');
+  msg.innerHTML='<b>叠歪了 '+score+' 层</b><small>再来一次？</small><div class="row" style="width:100%;max-width:220px"><button id="go">重来</button></div><div class="row" style="width:100%;max-width:220px;margin-top:2px"><button class="ghost" id="sh">炫耀一下</button></div>';
+  msg.classList.remove('off');
+  document.getElementById('go').onclick=e=>{e.stopPropagation();start()};
+  document.getElementById('sh').onclick=e=>{e.stopPropagation();
+    const txt='我在 Telegram 消息里叠了 '+score+' 层砖，来试试';
+    tg?.openTelegramLink ? tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(location.href)+'&text='+encodeURIComponent(txt)) : location.href;
+  };
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();drop()});
+go.addEventListener('click',e=>{e.stopPropagation();start()});
+fit();draw();requestAnimationFrame(step);
+</script>
+</body></html>
